@@ -28,6 +28,11 @@
 #include <can/transceiver/AbstractCANTransceiver.h>
 #endif
 
+// namespace app
+// {
+// void startConcurrencyTest();
+// }
+
 namespace
 {
 constexpr uint32_t DEMO_CYCLE_TIME = 10;
@@ -55,7 +60,8 @@ using ::util::logger::Logger;
 
 DemoSystem::DemoSystem(
     ::async::ContextType const context,
-    ::lifecycle::ILifecycleManager& /* lifecycleManager */
+    ::lifecycle::ILifecycleManager&, /* lifecycleManager */
+    ::eventManager::EventManager& eventManager
 #ifdef PLATFORM_SUPPORT_CAN
     ,
     ::can::ICanSystem& canSystem
@@ -67,6 +73,7 @@ DemoSystem::DemoSystem(
     )
 : _context(context)
 , _timeout()
+, _eventManager(eventManager)
 #ifdef PLATFORM_SUPPORT_CAN
 , _canSystem(canSystem)
 , _canDemoListener(canSystem.getCanTransceiver(::busid::CAN_0))
@@ -150,6 +157,67 @@ void DemoSystem::execute() { cyclic(); }
 
 void DemoSystem::cyclic()
 {
+    ++_eventDemoCycleCount;
+    // if (_eventDemoCycleCount == 1U)
+    // {
+    //     ::app::startConcurrencyTest();
+    // }
+    // to test max value 4294967295
+    // if (_eventDemoCycleCount == 1U)
+    // {
+    //     _eventManager.restoreCounter(0x0001U, 0xFFFFFFFDU);
+    // }
+
+    // Report event 1 every second.
+    if (_eventDemoCycleCount % 100U == 0U)
+    {
+        _eventManager.reportEvent(0x0001U);
+    }
+
+    // Report event 2 every two seconds.
+    if (_eventDemoCycleCount % 200U == 0U)
+    {
+        _eventManager.reportEvent(0x0002U);
+    }
+
+    // Display counters every second.
+    if (_eventDemoCycleCount % 100U == 0U)
+    {
+        uint32_t counter1 = 0U;
+        uint32_t counter2 = 0U;
+        uint32_t counter3 = 0U;
+
+        _eventManager.getCounter(0x0001U, counter1);
+        _eventManager.getCounter(0x0002U, counter2);
+        _eventManager.getCounter(0x0003U, counter3);
+
+        Logger::info(
+            DEMO,
+            "Event counters: E1Counter=%u E2Counter=%u E3Counter=%u",
+            static_cast<unsigned int>(counter1),
+            static_cast<unsigned int>(counter2),
+            static_cast<unsigned int>(counter3));
+    }
+    // EVENIMENT INEXISTENT
+    if (_eventDemoCycleCount % 100U == 0U)
+    {
+        bool const result = _eventManager.reportEvent(0x9999U);
+
+        Logger::info(DEMO, "Unknown event report result: %s", result ? "true" : "false");
+    }
+    // ID INEXISTENT
+    if (_eventDemoCycleCount % 100U == 0U)
+    {
+        uint32_t counter = 123U;
+
+        bool const result = _eventManager.getCounter(0x9999U, counter);
+
+        Logger::info(
+            DEMO,
+            "Unknown event read result: %s, counter=%u",
+            result ? "true" : "false",
+            static_cast<unsigned int>(counter));
+    }
 #ifdef PLATFORM_SUPPORT_IO
     uint32_t value;
     static uint8_t timeCounter = 0;

@@ -13,7 +13,8 @@ if (PLATFORM_SUPPORT_TRANSPORT)
     target_sources(app.referenceApp PRIVATE src/systems/TransportSystem.cpp)
     if (PLATFORM_SUPPORT_UDS)
         target_sources(app.referenceApp PRIVATE src/systems/UdsSystem.cpp
-                                                src/uds/ReadIdentifierPot.cpp)
+                                                src/uds/ReadIdentifierPot.cpp 
+                                                src/uds/ReadIdentifierEventCounters.cpp)
         if (PLATFORM_SUPPORT_UDS_DEMO_SERVICES)
             target_sources(
                 app.referenceApp
@@ -61,7 +62,8 @@ if (PLATFORM_SUPPORT_CAN)
 endif ()
 
 if (PLATFORM_SUPPORT_STORAGE)
-    target_sources(app.referenceApp PRIVATE src/systems/StorageSystem.cpp)
+    target_sources(app.referenceApp PRIVATE src/systems/StorageSystem.cpp 
+                                            src/systems/EventManagerPersistence.cpp)
 endif ()
 
 set_target_properties(app.referenceApp PROPERTIES SUFFIX ".elf")
@@ -93,6 +95,7 @@ target_link_libraries(
             configuration
             etl
             etlImpl
+            eventManager
             lifecycle
             consoleCommands
             logger

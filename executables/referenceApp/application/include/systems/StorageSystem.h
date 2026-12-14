@@ -10,6 +10,7 @@
 
 #pragma once
 
+#include "config/EventManagerConfig.h"
 #include <async/Async.h>
 #include <bsp/eeprom/IEepromDriver.h>
 #include <console/AsyncCommandWrapper.h>
@@ -29,24 +30,40 @@ namespace systems
 static constexpr uint8_t EEP_STORAGE_ID = 0;
 static constexpr uint8_t FEE_STORAGE_ID = 1;
 
+static constexpr uint32_t EVENT_STORAGE_ADDRESS_A = 32U;
+static constexpr uint32_t EVENT_STORAGE_ADDRESS_B = EVENT_STORAGE_ADDRESS_A
+                                                    + ::config::PERSISTENCE_DATA_SIZE
+                                                    + 4U; // header intern eepStorage
+
 static constexpr ::storage::MappingConfig MAPPING_CONFIG[] = {
     {
-        0xa01,          /* block ID (uint32_t) */
+        0xA01,          /* block ID (uint32_t) */
         0,              /* outgoing block ID (uint32_t) */
         EEP_STORAGE_ID  /* outgoing storage index (uint8_t) */
     },
     {
-        0xa02,
+        0xA02,
         1,
         EEP_STORAGE_ID
     },
+    // EventManager persistence
     {
-        0xb01,
+        ::config::EVENT_STORAGE_BLOCK_A, // logical block ID
+        3,                               // index
+        EEP_STORAGE_ID                   // componenta storage responsabila
+    },
+    {
+        ::config::EVENT_STORAGE_BLOCK_B, 
+        4, 
+        EEP_STORAGE_ID
+    },
+    {
+        0xB01,
         2,
         EEP_STORAGE_ID
     },
     {
-        0xb02,
+        0xB02,
         0,
         FEE_STORAGE_ID
     },
@@ -67,6 +84,19 @@ static constexpr ::storage::EepBlockConfig EEP_BLOCK_CONFIG[] = {
         23,
         5,
         false
+    },
+     // EventManager persistence - Slot A
+    {
+        EVENT_STORAGE_ADDRESS_A,
+        static_cast<uint16_t>(::config::PERSISTENCE_DATA_SIZE),
+        true
+    },
+
+    // EventManager persistence - Slot B
+    {
+        EVENT_STORAGE_ADDRESS_B,
+        static_cast<uint16_t>(::config::PERSISTENCE_DATA_SIZE),
+        true
     },
 };
 // END config
@@ -95,8 +125,8 @@ private:
     static constexpr size_t EEP_CONFIG_SIZE
         = sizeof(EEP_BLOCK_CONFIG) / sizeof(::storage::EepBlockConfig);
 
-    static constexpr size_t MAX_DATA_SIZE = 8; // largest size defined in EEP_BLOCK_CONFIG
-
+    // largest size defined in EEP_BLOCK_CONFIG
+    static constexpr size_t MAX_DATA_SIZE = ::config::PERSISTENCE_DATA_SIZE;
     ::storage::declare::EepStorage<EEP_CONFIG_SIZE, MAX_DATA_SIZE> _eepStorage;
     ::storage::FeeStorage _feeStorage;
 
