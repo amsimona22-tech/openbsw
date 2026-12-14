@@ -49,6 +49,8 @@
 #include "middleware/FooSkeletonWrapper.h"
 #endif
 
+#include <eventManager/EventManager.h>
+
 namespace systems
 {
 
@@ -59,7 +61,8 @@ class DemoSystem
 public:
     explicit DemoSystem(
         ::async::ContextType context,
-        ::lifecycle::ILifecycleManager& lifecycleManager
+        ::lifecycle::ILifecycleManager& lifecycleManager,
+        ::eventManager::EventManager& eventManager
 #ifdef PLATFORM_SUPPORT_CAN
         ,
         ::can::ICanSystem& canSystem
@@ -85,6 +88,8 @@ private:
 private:
     ::async::ContextType const _context;
     ::async::TimeoutType _timeout;
+    ::eventManager::EventManager& _eventManager;
+    uint32_t _eventDemoCycleCount{0U};
 #ifdef PLATFORM_SUPPORT_CAN
     ::can::ICanSystem& _canSystem;
     ::can::CanDemoListener _canDemoListener;

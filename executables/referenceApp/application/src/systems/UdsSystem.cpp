@@ -51,7 +51,8 @@ UdsSystem::UdsSystem(
     lifecycle::LifecycleManager& lManager,
     transport::ITransportSystem& transportSystem,
     ::async::ContextType context,
-    uint16_t udsAddress)
+    uint16_t udsAddress,
+    ::eventManager::EventManager const& eventManager)
 : AsyncLifecycleComponent()
 , ::etl::singleton_base<UdsSystem>(*this)
 , _udsLifecycleConnector(lManager)
@@ -83,6 +84,7 @@ UdsSystem::UdsSystem(
 , _requestRoutineResults()
 , _read22Cf01(0xCF01, responseData22Cf01)
 , _read22Cf02()
+, _read22A100(eventManager)
 , _write2eCf03(0xCF03, storedData2eCf03)
 #ifdef PLATFORM_SUPPORT_UDS_DEMO_SERVICES
 , _readF190(0xF190, ::etl::span<uint8_t const>(vinData.data(), vinData.size()))
@@ -172,6 +174,7 @@ void UdsSystem::addDiagJobs()
     (void)_jobRoot.addAbstractDiagJob(_readDataByIdentifier);
     (void)_jobRoot.addAbstractDiagJob(_read22Cf01);
     (void)_jobRoot.addAbstractDiagJob(_read22Cf02);
+    (void)_jobRoot.addAbstractDiagJob(_read22A100);
 
     // 2E - WriteDataByIdentifier
     (void)_jobRoot.addAbstractDiagJob(_writeDataByIdentifier);
@@ -243,6 +246,7 @@ void UdsSystem::removeDiagJobs()
     _jobRoot.removeAbstractDiagJob(_readDataByIdentifier);
     _jobRoot.removeAbstractDiagJob(_read22Cf01);
     _jobRoot.removeAbstractDiagJob(_read22Cf02);
+    _jobRoot.removeAbstractDiagJob(_read22A100);
 
     // 2E - WriteDataByIdentifier
     _jobRoot.removeAbstractDiagJob(_writeDataByIdentifier);

@@ -57,6 +57,7 @@
 #endif // defined(PLATFORM_SUPPORT_TRANSPORT) && defined(PLATFORM_SUPPORT_UDS)
 
 #ifdef PLATFORM_SUPPORT_STORAGE
+#include "systems/EventManagerPersistence.h"
 #include "systems/StorageSystem.h"
 #endif // PLATFORM_SUPPORT_STORAGE
 
@@ -78,6 +79,11 @@
 #ifdef PLATFORM_SUPPORT_MIDDLEWARE
 #include "MemoryLayout.h"
 #endif
+
+#include "config/EventManagerConfig.h"
+#include "eventManager/EventManager.h"
+
+#include <etl/span.h>
 
 alignas(32)::async::internal::Stack<safety_task_stackSize> safetyStack;
 
@@ -142,6 +148,11 @@ LifecycleManager lifecycleManager{
 
 ::etl::typed_storage<::systems::RuntimeSystem> runtimeSystem;
 ::etl::typed_storage<::systems::SysAdminSystem> sysAdminSystem;
+
+constexpr size_t EVENT_COUNT = sizeof(::config::EVENT_IDS) / sizeof(::config::EVENT_IDS[0]);
+::eventManager::EventManager::AtomicCounter eventCounters[EVENT_COUNT]{};
+::etl::typed_storage<::eventManager::EventManager> eventManagerInstance;
+
 ::etl::typed_storage<::systems::DemoSystem> demoSystem;
 ::etl::typed_storage<::systems::SafetySystem> safetySystem;
 #ifdef PLATFORM_SUPPORT_ETHERNET
@@ -169,6 +180,7 @@ LifecycleManager lifecycleManager{
 
 #ifdef PLATFORM_SUPPORT_STORAGE
 ::etl::typed_storage<::systems::StorageSystem> storageSystem;
+::etl::typed_storage<::systems::EventManagerPersistence> eventManagerPersistence;
 #endif
 
 class LifecycleMonitor : private ::lifecycle::ILifecycleListener
@@ -245,6 +257,43 @@ private:
 
 IdleHandler idleHandler;
 
+// // Temporary concurrency test
+// class EventConcurrencyTest : public ::async::RunnableType
+// {
+// public:
+//     void execute() override
+//     {
+//         for (uint32_t i = 0U; i < 10000U; ++i)
+//         {
+//             eventManagerInstance->reportEvent(0x0004U);
+//         }
+
+//         uint32_t counter = 0U;
+//         eventManagerInstance->getCounter(0x0004U, counter);
+
+//         Logger::info(
+//             LIFECYCLE, "Concurrency test: E4Counter=%u", static_cast<unsigned int>(counter));
+//     }
+// };
+
+// EventConcurrencyTest eventTestA;
+// EventConcurrencyTest eventTestB;
+
+// void startConcurrencyTest()
+// {
+//     uint32_t initialCounter = 0U;
+
+//     eventManagerInstance->getCounter(0x0004U, initialCounter);
+
+//     Logger::info(
+//         LIFECYCLE,
+//         "Concurrency test: initial E4Counter=%u",
+//         static_cast<unsigned int>(initialCounter));
+
+//     ::async::execute(TASK_DEMO, eventTestA);
+//     ::async::execute(TASK_BACKGROUND, eventTestB);
+// }
+
 void startApp();
 
 void staticInit()
@@ -270,6 +319,11 @@ void run()
 
 void startApp()
 {
+    eventManagerInstance.create(
+        ::etl::span<::eventManager::EventManager::EventId const>(::config::EVENT_IDS, EVENT_COUNT),
+        ::etl::span<::eventManager::EventManager::AtomicCounter>(eventCounters, EVENT_COUNT));
+    // Temporary saturation test
+    // eventCounters[0].store(0xFFFFFFFDU);
 #ifdef PLATFORM_SUPPORT_MIDDLEWARE
     ::middleware::shm::createMemoryLayout();
 #endif
@@ -319,6 +373,13 @@ void startApp()
 #ifdef PLATFORM_SUPPORT_ETHERNET
     lifecycleManager.addComponent("someip", someIpSystem.create(TASK_ETHERNET), 6U);
 #endif
+#ifdef PLATFORM_SUPPORT_STORAGE
+    lifecycleManager.addComponent(
+        "eventPersistence",
+        eventManagerPersistence.create(
+            TASK_BSP, *eventManagerInstance, storageSystem->getStorage()),
+        6U);
+#endif
 
 #if defined(PLATFORM_SUPPORT_ETHERNET) && defined(PLATFORM_SUPPORT_TRANSPORT)
     lifecycleManager.addComponent(
@@ -343,7 +404,10 @@ void startApp()
 /* runlevel 7 */
 #if defined(PLATFORM_SUPPORT_TRANSPORT) && defined(PLATFORM_SUPPORT_UDS)
     lifecycleManager.addComponent(
-        "uds", udsSystem.create(lifecycleManager, *transportSystem, TASK_UDS, LOGICAL_ADDRESS), 7U);
+        "uds",
+        udsSystem.create(
+            lifecycleManager, *transportSystem, TASK_UDS, LOGICAL_ADDRESS, *eventManagerInstance),
+        7U);
 #endif
 
     /* runlevel 8 */
@@ -357,7 +421,8 @@ void startApp()
         "demo",
         demoSystem.create(
             TASK_DEMO,
-            lifecycleManager
+            lifecycleManager,
+            *eventManagerInstance
 #ifdef PLATFORM_SUPPORT_CAN
             , ::systems::getCanSystem()
 #endif
@@ -376,6 +441,9 @@ void startApp()
 
     runtimeMonitor.start();
     idleHandler.start();
+    // // Temporary concurrency test
+    // ::async::execute(TASK_DEMO, eventTestA);
+    // ::async::execute(TASK_BACKGROUND, eventTestB);
 }
 
 using TimerTask = AsyncAdapter::TimerTask<1024 * 1>;

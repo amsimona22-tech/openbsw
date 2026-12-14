@@ -18,6 +18,8 @@
 #include <uds/DiagDispatcher.h>
 #include <uds/DummySessionPersistence.h>
 #include <uds/ReadIdentifierPot.h>
+#include <uds/ReadIdentifierPot.h>
+#include <uds/ReadIdentifierEventCounters.h>
 #include <uds/UdsLifecycleConnector.h>
 #include <uds/async/AsyncDiagHelper.h>
 #include <uds/async/AsyncDiagJob.h>
@@ -70,7 +72,8 @@ public:
         lifecycle::LifecycleManager& lManager,
         transport::ITransportSystem& transportSystem,
         ::async::ContextType context,
-        uint16_t udsAddress);
+        uint16_t udsAddress,
+        ::eventManager::EventManager const& eventManager);// citeste evenimentele, nu le modifica
 
     void init() override;
     void run() override;
@@ -117,6 +120,7 @@ private:
     RequestRoutineResults _requestRoutineResults;
     ReadIdentifierFromMemory _read22Cf01;
     ReadIdentifierPot _read22Cf02;
+    ReadIdentifierEventCounters _read22A100;
     WriteIdentifierToMemory _write2eCf03;
 #ifdef PLATFORM_SUPPORT_UDS_DEMO_SERVICES
     ReadIdentifierFromMemory _readF190;
